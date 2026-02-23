@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rejection Sampling Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1117;
+    --panel: #161b27;
+    --border: #2a3347;
+    --gold: #e8c86d;
+    --blue: #7eb8f7;
+    --green: #4ade80;
+    --red: #f87171;
+    --text: #e8e8e4;
+    --muted: #8892a4;
+    --f-color: #e8c86d;
+    --g-color: #7eb8f7;
+    --envelope-fill: rgba(126, 184, 247, 0.08);
+    --target-fill: rgba(232, 200, 109, 0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'EB Garamond', Georgia, serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    background: linear-gradient(to right, #0e1117, #131924);
+  }
+
+  header h1 {
+    font-size: 1.7rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--gold);
+  }
+
+  header .subtitle {
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--muted);
+  }
+
+  .main-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow-y: auto;
+  }
+
+  .ctrl-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ctrl-section h3 {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+  }
+
+  .toggle-group {
+    display: flex;
+    gap: 6px;
+  }
+
+  .toggle-btn {
+    flex: 1;
+    padding: 7px 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    transition: all 0.2s;
+  }
+
+  .toggle-btn.active {
+    background: rgba(232, 200, 109, 0.12);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .slider-label span:first-child {
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--text);
+  }
+
+  .slider-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--gold);
+    min-width: 40px;
+    text-align: right;
+  }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--gold);
+    height: 4px;
+    cursor: pointer;
+  }
+
+  .dist-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 2px 8px;
+    border-radius: 3px;
+    margin-bottom: 4px;
+  }
+
+  .badge-f { background: rgba(232, 200, 109, 0.15); color: var(--gold); border: 1px solid rgba(232, 200, 109, 0.3); }
+  .badge-g { background: rgba(126, 184, 247, 0.12); color: var(--blue); border: 1px solid rgba(126, 184, 247, 0.3); }
+
+  /* ── EFFICIENCY PANEL ── */
+  .eff-box {
+    background: rgba(232, 200, 109, 0.05);
+    border: 1px solid rgba(232, 200, 109, 0.25);
+    border-radius: 6px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .eff-label {
+    font-size: 0.72rem;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .eff-val {
+    font-size: 2.4rem;
+    font-weight: 600;
+    color: var(--gold);
+    line-height: 1;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .eff-sub {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 4px;
+    font-style: italic;
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+  }
+
+  .stat-row span:first-child { color: var(--muted); }
+  .stat-row span:last-child { color: var(--text); }
+
+  /* ── BUTTONS ── */
+  .btn-group {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 9px 0;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    font-weight: 500;
+    transition: all 0.18s;
+  }
+
+  .btn-run {
+    background: var(--gold);
+    color: #0e1117;
+  }
+
+  .btn-run:hover { background: #f0d07a; }
+  .btn-run.active { background: var(--red); color: white; }
+
+  .btn-reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .btn-reset:hover { border-color: var(--muted); color: var(--text); }
+
+  .speed-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .speed-row input { flex: 1; accent-color: var(--blue); }
+
+  /* ── VIZ AREA ── */
+  .viz-area {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 24px 12px;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .h-canvas-wrap {
+    position: relative;
+    height: 160px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+    margin-top: 0;
+  }
+
+  .h-panel-label {
+    position: absolute;
+    top: 6px;
+    left: 60px;
+    font-size: 0.82rem;
+    font-style: italic;
+    color: rgba(167,243,208,0.8);
+    font-family: 'EB Garamond', serif;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .legend {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+    padding: 10px 0 6px;
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .leg-swatch {
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .leg-swatch.dashed {
+    background: repeating-linear-gradient(to right, var(--blue) 0, var(--blue) 4px, transparent 4px, transparent 8px);
+    height: 2px;
+  }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+  }
+
+  .sbar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .sbar-label { color: var(--muted); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .sbar-value { color: var(--text); font-size: 0.95rem; }
+  .sbar-value.highlight { color: var(--gold); }
+
+  .acc-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .acc-bar-bg {
+    height: 6px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .acc-bar-fill {
+    height: 100%;
+    background: linear-gradient(to right, var(--green), #22d3ee);
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+
+  .formula-area {
+    font-size: 0.88rem;
+    color: var(--muted);
+    font-style: italic;
+    font-family: 'EB Garamond', serif;
+    padding: 4px 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Rejection Sampling Explorer</h1>
+  <span class="subtitle">Visualizing acceptance efficiency and the role of the proposal distribution</span>
+</header>
+
+<div class="main-layout">
+
+  <!-- ── CONTROLS ── -->
+  <div class="controls">
+
+    <div class="ctrl-section">
+      <h3>Distribution Family</h3>
+      <div class="toggle-group">
+        <button class="toggle-btn active" id="btn-normal" onclick="setFamily('normal')">Normal</button>
+        <button class="toggle-btn" id="btn-beta" onclick="setFamily('beta')">Beta</button>
+      </div>
+    </div>
+
+    <!-- Target f(x) -->
+    <div class="ctrl-section" id="target-controls">
+      <h3>Target &nbsp; <span class="dist-badge badge-f" id="target-label">f(x)</span></h3>
+      <div id="target-sliders"></div>
+    </div>
+
+    <!-- Proposal g(x) -->
+    <div class="ctrl-section" id="proposal-controls">
+      <h3>Proposal &nbsp; <span class="dist-badge badge-g" id="proposal-label">g(x)</span></h3>
+      <div id="proposal-sliders"></div>
+    </div>
+
+    <!-- Efficiency -->
+    <div class="ctrl-section">
+      <h3>Theoretical Efficiency</h3>
+      <div class="eff-box">
+        <div class="eff-label">1 / M</div>
+        <div class="eff-val" id="eff-display">—</div>
+        <div class="eff-sub" id="m-display">M = —</div>
+      </div>
+      <div class="stat-row"><span>h(x) = f(x) / [M · g(x)]</span></div>
+    </div>
+
+    <!-- Simulation controls -->
+    <div class="ctrl-section">
+      <h3>Simulation</h3>
+      <div class="btn-group">
+        <button class="btn btn-run" id="run-btn" onclick="toggleRun()">▶ Run</button>
+        <button class="btn btn-reset" onclick="resetSim()">Reset</button>
+      </div>
+      <div class="speed-row">
+        <span>Speed</span>
+        <input type="range" id="speed-slider" min="1" max="50" value="8">
+        <span id="speed-label" style="font-family:'JetBrains Mono'; font-size:0.78rem; color:var(--text)">8/s</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── VIZ ── -->
+  <div class="viz-area">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="main-canvas"></canvas>
+    </div>
+    <div class="legend">
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:var(--f-color)"></div>
+        <span style="font-style:italic; color:var(--f-color)">f(x)</span>
+        <span style="color:var(--muted); font-size:0.82rem"> target</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch dashed"></div>
+        <span style="font-style:italic; color:var(--blue)">M · g(x)</span>
+        <span style="color:var(--muted); font-size:0.82rem"> scaled envelope</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:rgba(167,243,208,0.7); height:2px;"></div>
+        <span style="font-style:italic; color:rgba(167,243,208,0.9)">h(x)</span>
+        <span style="color:var(--muted); font-size:0.82rem"> local acceptance prob.</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:var(--green); width:10px; height:10px; border-radius:50%;"></div>
+        <span style="color:var(--green)">Accepted</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:var(--red); width:10px; height:10px; border-radius:50%;"></div>
+        <span style="color:var(--red)">Rejected</span>
+      </div>
+    </div>
+    <!-- h(x) panel -->
+    <div class="h-canvas-wrap" id="h-canvas-wrap">
+      <div class="h-panel-label">h(x) = f(x) / [M · g(x)] &nbsp;— local acceptance probability</div>
+      <canvas id="h-canvas"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── STATS BAR ── -->
+<div class="stats-bar">
+  <div class="sbar-item">
+    <div class="sbar-label">Samples drawn</div>
+    <div class="sbar-value" id="stat-drawn">0</div>
+  </div>
+  <div class="sbar-item">
+    <div class="sbar-label">Accepted</div>
+    <div class="sbar-value" style="color:var(--green)" id="stat-acc">0</div>
+  </div>
+  <div class="sbar-item">
+    <div class="sbar-label">Rejected</div>
+    <div class="sbar-value" style="color:var(--red)" id="stat-rej">0</div>
+  </div>
+  <div class="sbar-item">
+    <div class="sbar-label">Empirical rate</div>
+    <div class="sbar-value highlight" id="stat-rate">—</div>
+  </div>
+  <div class="acc-bar-wrap">
+    <div class="sbar-label">Acceptance rate vs theoretical efficiency</div>
+    <div class="acc-bar-bg"><div class="acc-bar-fill" id="acc-bar" style="width:0%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--muted)">
+      <span>0%</span>
+      <span id="eff-marker">1/M = —</span>
+      <span>100%</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+// MATH UTILITIES
+// ════════════════════════════════════════════════
+
+function normalPDF(x, mu, sigma) {
+  const z = (x - mu) / sigma;
+  return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
+}
+
+function logGamma(z) {
+  // Lanczos approximation
+  const g = 7;
+  const c = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+    771.32342877765313,-176.61502916214059,12.507343278686905,
+    -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI) - Math.log(Math.abs(Math.sin(Math.PI * z))) - logGamma(1 - z);
+  let x = z - 1;
+  let t = x + g + 0.5;
+  let s = c[0];
+  for (let i = 1; i < g + 2; i++) s += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(s);
+}
+
+function betaPDF(x, a, b) {
+  if (x <= 0 || x >= 1) return 0;
+  const logB = logGamma(a) + logGamma(b) - logGamma(a + b);
+  return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - logB);
+}
+
+// Sampling
+function boxMuller() {
+  const u1 = Math.random(), u2 = Math.random();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+function sampleNormal(mu, sigma) { return mu + sigma * boxMuller(); }
+
+function sampleGamma(a) {
+  // Marsaglia-Tsang method
+  if (a < 1) return sampleGamma(1 + a) * Math.pow(Math.random(), 1 / a);
+  const d = a - 1/3, c2 = 1 / Math.sqrt(9 * d);
+  while (true) {
+    let x, v;
+    do { x = boxMuller(); v = 1 + c2 * x; } while (v <= 0);
+    v = v * v * v;
+    const u = Math.random();
+    if (u < 1 - 0.0331 * (x * x) * (x * x)) return d * v;
+    if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+  }
+}
+
+function sampleBeta(a, b) {
+  const x = sampleGamma(a), y = sampleGamma(b);
+  return x / (x + y);
+}
+
+// ════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════
+
+let family = 'normal';
+
+const params = {
+  normal: {
+    target:   { mu: 0.0, sigma: 1.0 },
+    proposal: { mu: 0.0, sigma: 1.8 }
+  },
+  beta: {
+    target:   { alpha: 2.0, beta: 5.0 },
+    proposal: { alpha: 1.0, beta: 1.0 }
+  }
+};
+
+let M = 1, efficiency = 1;
+let running = false;
+let animTimer = null;
+let accepted = 0, rejected = 0, total = 0;
+let dots = [];  // {x, y, acc, alpha}
+const MAX_DOTS = 600;
+
+// ════════════════════════════════════════════════
+// DISTRIBUTION WRAPPERS
+// ════════════════════════════════════════════════
+
+function targetPDF(x) {
+  if (family === 'normal') {
+    const p = params.normal.target;
+    return normalPDF(x, p.mu, p.sigma);
+  } else {
+    const p = params.beta.target;
+    return betaPDF(x, p.alpha, p.beta);
+  }
+}
+
+function proposalPDF(x) {
+  if (family === 'normal') {
+    const p = params.normal.proposal;
+    return normalPDF(x, p.mu, p.sigma);
+  } else {
+    const p = params.beta.proposal;
+    return betaPDF(x, p.alpha, p.beta);
+  }
+}
+
+function sampleProposal() {
+  if (family === 'normal') {
+    const p = params.normal.proposal;
+    return sampleNormal(p.mu, p.sigma);
+  } else {
+    const p = params.beta.proposal;
+    return sampleBeta(p.alpha, p.beta);
+  }
+}
+
+function getXRange() {
+  if (family === 'normal') return [-5, 5];
+  return [0.001, 0.999];
+}
+
+function computeM() {
+  const [xMin, xMax] = getXRange();
+  const n = 1000;
+  let maxR = 0;
+  for (let i = 0; i <= n; i++) {
+    const x = xMin + (xMax - xMin) * i / n;
+    const g = proposalPDF(x);
+    if (g < 1e-12) continue;
+    const r = targetPDF(x) / g;
+    if (r > maxR) maxR = r;
+  }
+  return maxR === 0 ? 1 : maxR * 1.001; // tiny buffer
+}
+
+// ════════════════════════════════════════════════
+// SLIDERS
+// ════════════════════════════════════════════════
+
+function buildSliders() {
+  const ts = document.getElementById('target-sliders');
+  const ps = document.getElementById('proposal-sliders');
+  const tl = document.getElementById('target-label');
+  const pl = document.getElementById('proposal-label');
+  ts.innerHTML = ps.innerHTML = '';
+
+  if (family === 'normal') {
+    tl.textContent = 'f(x) = Normal(μ, σ)';
+    pl.textContent = 'g(x) = Normal(μ, σ)';
+    ts.appendChild(makeSlider('f-mu',    'μ_f', -3, 3, 0.1, params.normal.target.mu, v => { params.normal.target.mu = +v; update(); }));
+    ts.appendChild(makeSlider('f-sig',   'σ_f', 0.2, 3.5, 0.05, params.normal.target.sigma, v => { params.normal.target.sigma = +v; update(); }));
+    ps.appendChild(makeSlider('g-mu',    'μ_g', -3, 3, 0.1, params.normal.proposal.mu, v => { params.normal.proposal.mu = +v; update(); }));
+    ps.appendChild(makeSlider('g-sig',   'σ_g', 0.2, 4.5, 0.05, params.normal.proposal.sigma, v => { params.normal.proposal.sigma = +v; update(); }));
+  } else {
+    tl.textContent = 'f(x) = Beta(α, β)';
+    pl.textContent = 'g(x) = Beta(α, β)';
+    ts.appendChild(makeSlider('fa', 'α_f', 0.5, 10, 0.1, params.beta.target.alpha,   v => { params.beta.target.alpha = +v; update(); }));
+    ts.appendChild(makeSlider('fb', 'β_f', 0.5, 10, 0.1, params.beta.target.beta,    v => { params.beta.target.beta = +v; update(); }));
+    ps.appendChild(makeSlider('ga', 'α_g', 0.5, 10, 0.1, params.beta.proposal.alpha, v => { params.beta.proposal.alpha = +v; update(); }));
+    ps.appendChild(makeSlider('gb', 'β_g', 0.5, 10, 0.1, params.beta.proposal.beta,  v => { params.beta.proposal.beta = +v; update(); }));
+  }
+}
+
+function makeSlider(id, label, min, max, step, val, cb) {
+  const wrap = document.createElement('div');
+  wrap.className = 'slider-row';
+  const valId = id + '-val';
+  wrap.innerHTML = `
+    <div class="slider-label">
+      <span>${label}</span>
+      <span class="slider-val" id="${valId}">${(+val).toFixed(2)}</span>
+    </div>
+    <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">
+  `;
+  wrap.querySelector('input').addEventListener('input', e => {
+    document.getElementById(valId).textContent = (+e.target.value).toFixed(2);
+    cb(e.target.value);
+  });
+  return wrap;
+}
+
+function setFamily(f) {
+  family = f;
+  document.getElementById('btn-normal').classList.toggle('active', f === 'normal');
+  document.getElementById('btn-beta').classList.toggle('active', f === 'beta');
+  buildSliders();
+  resetSim();
+}
+
+// ════════════════════════════════════════════════
+// UPDATE (recompute M, redraw static layer)
+// ════════════════════════════════════════════════
+
+function update() {
+  M = computeM();
+  efficiency = 1 / M;
+  document.getElementById('eff-display').textContent = efficiency.toFixed(3);
+  document.getElementById('m-display').textContent = 'M = ' + M.toFixed(4);
+  document.getElementById('eff-marker').textContent = '1/M = ' + efficiency.toFixed(3);
+  drawStatic();
+  drawH();
+  updateStats();
+}
+
+// ════════════════════════════════════════════════
+// CANVAS DRAWING
+// ════════════════════════════════════════════════
+
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width = wrap.clientWidth + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  resizeHCanvas();
+  drawAll();
+}
+
+function toCanvas(x, y, xMin, xMax, yMax, pad) {
+  const W = canvas.width, H = canvas.height;
+  const cx = pad.l + (x - xMin) / (xMax - xMin) * (W - pad.l - pad.r);
+  const cy = H - pad.b - (y / yMax) * (H - pad.t - pad.b);
+  return [cx, cy];
+}
+
+function drawAll() {
+  drawStatic();
+  drawH();
+}
+
+function drawStatic() {
+  const W = canvas.width, H = canvas.height;
+  const dpr = devicePixelRatio;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 54*dpr, r: 20*dpr, t: 20*dpr, b: 44*dpr };
+  const [xMin, xMax] = getXRange();
+  const N = 500;
+
+  // Compute y-max from M*g (the envelope)
+  let yMax = 0;
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const mg = M * proposalPDF(x);
+    if (mg > yMax) yMax = mg;
+  }
+  yMax *= 1.12;
+
+  const toC = (x, y) => toCanvas(x, y, xMin, xMax, yMax, pad);
+  const [x0c] = toC(xMin, 0);
+  const [x1c] = toC(xMax, 0);
+  const [, y0c] = toC(0, 0);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = dpr;
+  for (let g = 0; g <= 4; g++) {
+    const yg = yMax * g / 4;
+    const [, yc] = toC(0, yg);
+    ctx.beginPath(); ctx.moveTo(pad.l, yc); ctx.lineTo(W - pad.r, yc); ctx.stroke();
+  }
+
+  // ── Envelope M·g(x) fill ──
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const y = M * proposalPDF(x);
+    const [cx, cy] = toC(x, y);
+    i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy);
+  }
+  ctx.lineTo(x1c, y0c); ctx.lineTo(x0c, y0c); ctx.closePath();
+  ctx.fillStyle = 'rgba(126, 184, 247, 0.07)';
+  ctx.fill();
+
+  // ── Target f(x) fill ──
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const y = targetPDF(x);
+    const [cx, cy] = toC(x, y);
+    i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy);
+  }
+  ctx.lineTo(x1c, y0c); ctx.lineTo(x0c, y0c); ctx.closePath();
+  ctx.fillStyle = 'rgba(232, 200, 109, 0.13)';
+  ctx.fill();
+
+  // ── M·g(x) curve (dashed) ──
+  ctx.setLineDash([6*dpr, 4*dpr]);
+  ctx.strokeStyle = '#7eb8f7';
+  ctx.lineWidth = 2*dpr;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const y = M * proposalPDF(x);
+    const [cx, cy] = toC(x, y);
+    i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ── f(x) curve ──
+  ctx.strokeStyle = '#e8c86d';
+  ctx.lineWidth = 2.5*dpr;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const y = targetPDF(x);
+    const [cx, cy] = toC(x, y);
+    i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy);
+  }
+  ctx.stroke();
+
+  // ── Axes ──
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = dpr;
+  // x-axis
+  ctx.beginPath(); ctx.moveTo(pad.l, y0c); ctx.lineTo(W - pad.r, y0c); ctx.stroke();
+  // y-axis
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, y0c); ctx.stroke();
+
+  // Y axis ticks + labels
+  ctx.fillStyle = 'rgba(200,200,200,0.5)';
+  ctx.font = `${10*dpr}px JetBrains Mono`;
+  ctx.textAlign = 'right';
+  for (let g = 0; g <= 4; g++) {
+    const yg = yMax * g / 4;
+    const [, yc] = toC(0, yg);
+    ctx.fillText(yg.toFixed(2), pad.l - 6*dpr, yc + 3*dpr);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath(); ctx.moveTo(pad.l - 3*dpr, yc); ctx.lineTo(pad.l, yc); ctx.stroke();
+  }
+
+  // X axis ticks
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(200,200,200,0.5)';
+  const nTicks = family === 'normal' ? 10 : 10;
+  for (let i = 0; i <= nTicks; i++) {
+    const xv = xMin + (xMax - xMin) * i / nTicks;
+    const [xc] = toC(xv, 0);
+    ctx.fillText(xv.toFixed(family === 'normal' ? 1 : 1), xc, y0c + 14*dpr);
+  }
+
+  // ── Dots (samples) ──
+  for (const dot of dots) {
+    const [cx, cy] = toC(dot.x, dot.y, xMin, xMax, yMax, pad);
+    if (cy < pad.t || cy > H - pad.b || cx < pad.l || cx > W - pad.r) continue;
+    ctx.globalAlpha = dot.alpha;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3.5*dpr, 0, 2*Math.PI);
+    ctx.fillStyle = dot.acc ? '#4ade80' : '#f87171';
+    ctx.fill();
+    // thin ring
+    ctx.strokeStyle = dot.acc ? 'rgba(74,222,128,0.3)' : 'rgba(248,113,113,0.3)';
+    ctx.lineWidth = dpr;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ════════════════════════════════════════════════
+// h(x) PANEL
+// ════════════════════════════════════════════════
+
+const hCanvas = document.getElementById('h-canvas');
+const hCtx = hCanvas.getContext('2d');
+
+function resizeHCanvas() {
+  const wrap = document.getElementById('h-canvas-wrap');
+  hCanvas.width = wrap.clientWidth * devicePixelRatio;
+  hCanvas.height = wrap.clientHeight * devicePixelRatio;
+  hCanvas.style.width = wrap.clientWidth + 'px';
+  hCanvas.style.height = wrap.clientHeight + 'px';
+}
+
+function drawH() {
+  const W = hCanvas.width, H = hCanvas.height;
+  const dpr = devicePixelRatio;
+  hCtx.clearRect(0, 0, W, H);
+
+  // Use same left/right padding as main canvas so x-axes align perfectly
+  const pad = { l: 54*dpr, r: 20*dpr, t: 18*dpr, b: 32*dpr };
+  const [xMin, xMax] = getXRange();
+  const N = 600;
+
+  // h lives on [0,1]; add a small top margin
+  const yMax = 1.0;
+  const innerW = W - pad.l - pad.r;
+  const innerH = H - pad.t - pad.b;
+
+  const toHC = (x, y) => {
+    const cx = pad.l + (x - xMin) / (xMax - xMin) * innerW;
+    const cy = H - pad.b - (y / yMax) * innerH;
+    return [cx, cy];
+  };
+
+  const [x0c] = toHC(xMin, 0);
+  const [x1c] = toHC(xMax, 0);
+  const [, y0c] = toHC(0, 0);
+  const [, y1c] = toHC(0, 1);
+
+  // ── Light grid at 0.25, 0.5, 0.75, 1.0 ──
+  hCtx.strokeStyle = 'rgba(255,255,255,0.04)';
+  hCtx.lineWidth = dpr;
+  for (let g = 0; g <= 4; g++) {
+    const yg = g / 4;
+    const [, yc] = toHC(0, yg);
+    hCtx.beginPath(); hCtx.moveTo(pad.l, yc); hCtx.lineTo(W - pad.r, yc); hCtx.stroke();
+  }
+
+  // ── g(x) weight overlay — shows WHERE g places its mass ──
+  // Shade columns by g(x) intensity so you can see if g puts mass in low-h regions
+  let gMax = 0;
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const gv = proposalPDF(x);
+    if (gv > gMax) gMax = gv;
+  }
+  if (gMax > 0) {
+    const colW = innerW / N;
+    for (let i = 0; i <= N; i++) {
+      const x = xMin + (xMax - xMin) * i / N;
+      const gv = proposalPDF(x);
+      const gNorm = gv / gMax;
+      const cx = pad.l + (x - xMin) / (xMax - xMin) * innerW;
+      // Soft blue column — heavier where g(x) is larger
+      hCtx.fillStyle = `rgba(126,184,247,${0.06 * gNorm})`;
+      hCtx.fillRect(cx - colW/2, pad.t, colW + 1, innerH);
+    }
+  }
+
+  // ── h(x) fill (gradient red→green by h value) ──
+  hCtx.beginPath();
+  let started = false;
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const gv = proposalPDF(x);
+    if (gv < 1e-12) { started = false; continue; }
+    const h = Math.min(1, targetPDF(x) / (M * gv));
+    const [cx, cy] = toHC(x, h);
+    if (!started) { hCtx.moveTo(cx, cy); started = true; }
+    else hCtx.lineTo(cx, cy);
+  }
+  hCtx.lineTo(x1c, y0c); hCtx.lineTo(x0c, y0c); hCtx.closePath();
+
+  // Gradient fill: green at top (h≈1, efficient), amber/red at bottom (h≈0, wasteful)
+  const grad = hCtx.createLinearGradient(0, y1c, 0, y0c);
+  grad.addColorStop(0,   'rgba(74, 222, 128, 0.30)');
+  grad.addColorStop(0.5, 'rgba(232,200,109, 0.18)');
+  grad.addColorStop(1,   'rgba(248,113,113, 0.10)');
+  hCtx.fillStyle = grad;
+  hCtx.fill();
+
+  // ── h(x) curve ──
+  hCtx.strokeStyle = 'rgba(167,243,208,0.90)';
+  hCtx.lineWidth = 2*dpr;
+  hCtx.beginPath();
+  started = false;
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    const gv = proposalPDF(x);
+    if (gv < 1e-12) { started = false; continue; }
+    const h = Math.min(1, targetPDF(x) / (M * gv));
+    const [cx, cy] = toHC(x, h);
+    if (!started) { hCtx.moveTo(cx, cy); started = true; }
+    else hCtx.lineTo(cx, cy);
+  }
+  hCtx.stroke();
+
+  // ── 1/M reference line ──
+  const [, ymLine] = toHC(0, efficiency);
+  hCtx.setLineDash([5*dpr, 4*dpr]);
+  hCtx.strokeStyle = 'rgba(232,200,109,0.75)';
+  hCtx.lineWidth = 1.5*dpr;
+  hCtx.beginPath(); hCtx.moveTo(pad.l, ymLine); hCtx.lineTo(W - pad.r, ymLine); hCtx.stroke();
+  hCtx.setLineDash([]);
+
+  // Label 1/M line
+  hCtx.fillStyle = 'rgba(232,200,109,0.85)';
+  hCtx.font = `${10*dpr}px JetBrains Mono`;
+  hCtx.textAlign = 'left';
+  hCtx.fillText('E_g[h] = 1/M = ' + efficiency.toFixed(3), pad.l + 6*dpr, ymLine - 4*dpr);
+
+  // ── Axes ──
+  hCtx.strokeStyle = 'rgba(255,255,255,0.2)';
+  hCtx.lineWidth = dpr;
+  hCtx.beginPath(); hCtx.moveTo(pad.l, y0c); hCtx.lineTo(W - pad.r, y0c); hCtx.stroke();
+  hCtx.beginPath(); hCtx.moveTo(pad.l, pad.t); hCtx.lineTo(pad.l, y0c); hCtx.stroke();
+
+  // Y ticks
+  hCtx.fillStyle = 'rgba(200,200,200,0.5)';
+  hCtx.font = `${10*dpr}px JetBrains Mono`;
+  hCtx.textAlign = 'right';
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => {
+    const [, yc] = toHC(0, v);
+    hCtx.fillText(v.toFixed(2), pad.l - 5*dpr, yc + 3*dpr);
+  });
+
+  // X ticks (same positions as main canvas)
+  hCtx.textAlign = 'center';
+  const nTicks = 10;
+  for (let i = 0; i <= nTicks; i++) {
+    const xv = xMin + (xMax - xMin) * i / nTicks;
+    const [xc] = toHC(xv, 0);
+    hCtx.fillText(xv.toFixed(family === 'normal' ? 1 : 1), xc, y0c + 13*dpr);
+  }
+}
+
+// ════════════════════════════════════════════════
+// SIMULATION
+// ════════════════════════════════════════════════
+
+function stepSim() {
+  const x = sampleProposal();
+  const u = Math.random();
+  const [xMin, xMax] = getXRange();
+  if (x < xMin || x > xMax) return;
+
+  const gx = proposalPDF(x);
+  if (gx < 1e-12) return;
+
+  // y coordinate: draw u from [0, M*g(x)]
+  const yDraw = u * M * gx;
+  const fx = targetPDF(x);
+  const acc = yDraw <= fx;
+
+  total++;
+  if (acc) accepted++; else rejected++;
+
+  // Fade old dots
+  if (dots.length > MAX_DOTS) {
+    dots.splice(0, dots.length - MAX_DOTS);
+  }
+  dots.push({ x, y: yDraw, acc, alpha: 0.85 });
+
+  // Slightly fade all old dots
+  for (let i = 0; i < dots.length - 1; i++) {
+    dots[i].alpha = Math.max(0.1, dots[i].alpha - 0.003);
+  }
+
+  updateStats();
+  drawStatic();
+}
+
+function updateStats() {
+  document.getElementById('stat-drawn').textContent = total;
+  document.getElementById('stat-acc').textContent = accepted;
+  document.getElementById('stat-rej').textContent = rejected;
+  if (total > 0) {
+    const rate = accepted / total;
+    document.getElementById('stat-rate').textContent = (rate * 100).toFixed(1) + '%';
+    document.getElementById('acc-bar').style.width = (rate * 100) + '%';
+  } else {
+    document.getElementById('stat-rate').textContent = '—';
+    document.getElementById('acc-bar').style.width = '0%';
+  }
+}
+
+let speed = 8;
+document.getElementById('speed-slider').addEventListener('input', e => {
+  speed = +e.target.value;
+  document.getElementById('speed-label').textContent = speed + '/s';
+  if (running) { clearInterval(animTimer); animTimer = setInterval(() => { for(let i=0;i<Math.ceil(speed/10);i++) stepSim(); }, 1000/Math.min(speed, 30)); }
+});
+
+function toggleRun() {
+  running = !running;
+  const btn = document.getElementById('run-btn');
+  if (running) {
+    btn.textContent = '⏸ Pause';
+    btn.classList.add('active');
+    const interval = Math.max(33, 1000 / speed);
+    const perTick = Math.ceil(speed / (1000 / interval));
+    animTimer = setInterval(() => {
+      for (let i = 0; i < perTick; i++) stepSim();
+    }, interval);
+  } else {
+    btn.textContent = '▶ Run';
+    btn.classList.remove('active');
+    clearInterval(animTimer);
+  }
+}
+
+function resetSim() {
+  clearInterval(animTimer);
+  running = false;
+  document.getElementById('run-btn').textContent = '▶ Run';
+  document.getElementById('run-btn').classList.remove('active');
+  dots = [];
+  accepted = rejected = total = 0;
+  updateStats();
+  update();
+}
+
+// ════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════
+
+window.addEventListener('resize', resizeCanvas);
+buildSliders();
+resizeCanvas();
+update();
+</script>
+</body>
+</html>
